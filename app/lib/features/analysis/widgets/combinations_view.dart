@@ -67,7 +67,7 @@ class CombinationsView extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
               const Text(
-                'Other combinations you can try — matched to your wardrobe',
+                'Styles you can try next — with ideas from your wardrobe',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12.5, color: AppColors.inkMuted),
               ),
@@ -76,16 +76,12 @@ class CombinationsView extends ConsumerWidget {
         ),
         const SizedBox(height: 20),
 
-        if (analysis.combinations.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 24),
-            child: Text(
-              'No combination ideas for this photo.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13.5, color: AppColors.inkMuted),
-            ),
-          )
-        else
+        // Always-on visual inspiration so every analysis ends on real pictures,
+        // even for a brand-new user with an empty wardrobe.
+        const _InspirationStrip(),
+        const SizedBox(height: 24),
+
+        if (analysis.combinations.isNotEmpty)
           for (final combo in analysis.combinations)
             _CombinationCard(combo: combo, wardrobe: wardrobe),
 
@@ -249,6 +245,107 @@ class _PieceTile extends StatelessWidget {
                   size: 18, color: AppColors.inkMuted),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// A horizontal strip of real fashion looks shown after every analysis, so the
+/// user always gets picture-based "styles to try" inspiration — independent of
+/// whether they have built a wardrobe or the community has posts yet.
+class _InspirationStrip extends StatelessWidget {
+  const _InspirationStrip();
+
+  // (label, imageUrl). Reachable fashion imagery; each card degrades to a soft
+  // tinted panel if its image ever fails to load, so nothing looks broken.
+  static const _looks = <(String, String)>[
+    ('Street', 'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=600&q=80'),
+    ('Minimal', 'https://images.unsplash.com/photo-1490114538077-0a7f8cb49891?w=600&q=80'),
+    ('Smart Casual', 'https://images.unsplash.com/photo-1445205170230-053b83016050?w=600&q=80'),
+    ('Everyday', 'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=600&q=80'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Looks to try',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: AppColors.ink,
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 180,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _looks.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, i) => _LookCard(
+              label: _looks[i].$1,
+              imageUrl: _looks[i].$2,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One inspiration card: a fashion image with a label over a bottom gradient.
+class _LookCard extends StatelessWidget {
+  const _LookCard({required this.label, required this.imageUrl});
+
+  final String label;
+  final String imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: SizedBox(
+        width: 136,
+        height: 180,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              imageUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Container(
+                color: AppColors.primary.withValues(alpha: 0.12),
+                child: const Icon(Icons.checkroom_rounded,
+                    size: 34, color: AppColors.primary),
+              ),
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0x99000000)],
+                  stops: [0.55, 1],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 10,
+              bottom: 10,
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
