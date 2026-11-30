@@ -9,7 +9,7 @@ import '../social/widgets/report_sheet.dart';
 import 'models/outfit_analysis.dart';
 import 'widgets/combinations_view.dart';
 import 'widgets/factor_radar_chart.dart';
-import 'widgets/score_blob.dart';
+import 'widgets/fit_score_ring.dart';
 import 'widgets/style_dna_view.dart';
 
 /// The analysis result, laid out as the design's three swipeable pages:
@@ -121,7 +121,7 @@ class _FitScorePage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 18),
-        Center(child: ScoreBlob(score: a.fitScore)),
+        Center(child: FitScoreRing(score: a.fitScore)),
         const SizedBox(height: 18),
         Center(
           child: Text(

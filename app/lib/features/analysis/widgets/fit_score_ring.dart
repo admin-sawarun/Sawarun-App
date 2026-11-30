@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 
 /// Apple Fitness–style animated circular ring meter for the Fit Score.
+///
+/// A soft glowing arc sweeps up to the score on a light track, with a bright
+/// tip dot at the leading edge and the score counting up in the centre.
 class FitScoreRing extends StatefulWidget {
   const FitScoreRing({
     super.key,
     required this.score,
-    this.size = 200,
-    this.stroke = 16,
+    this.size = 220,
+    this.stroke = 18,
   });
 
   final int score; // 0..100
@@ -29,7 +32,7 @@ class _FitScoreRingState extends State<FitScoreRing>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 1500),
     );
     _anim = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
     _controller.forward();
@@ -41,8 +44,8 @@ class _FitScoreRingState extends State<FitScoreRing>
     super.dispose();
   }
 
-  /// The design keeps the meter on the brand purple scale (no red/green),
-  /// deepening as the score climbs.
+  /// The meter stays on the brand purple scale (no red/green), deepening as
+  /// the score climbs so a glance reads "how good" by colour weight.
   Color _colorFor(double value) {
     if (value < 0.5) return AppColors.primaryLight;
     if (value < 0.75) return AppColors.primary;
@@ -52,6 +55,8 @@ class _FitScoreRingState extends State<FitScoreRing>
   @override
   Widget build(BuildContext context) {
     final target = widget.score / 100;
+    final color = _colorFor(target);
+
     return AnimatedBuilder(
       animation: _anim,
       builder: (context, _) {
@@ -60,38 +65,71 @@ class _FitScoreRingState extends State<FitScoreRing>
         return SizedBox(
           width: widget.size,
           height: widget.size,
-          child: CustomPaint(
-            painter: _RingPainter(
-              progress: progress,
-              stroke: widget.stroke,
-              color: _colorFor(target),
-            ),
-            child: Center(
-              child: Column(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // Soft brand halo behind the ring for depth.
+              Container(
+                width: widget.size * 0.82,
+                height: widget.size * 0.82,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      color.withValues(alpha: 0.14 * _anim.value),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+              CustomPaint(
+                size: Size.square(widget.size),
+                painter: _RingPainter(
+                  progress: progress,
+                  stroke: widget.stroke,
+                  color: color,
+                ),
+              ),
+              // Centre readout.
+              Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    '$shown',
-                    style: TextStyle(
-                      fontSize: widget.size * 0.32,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.ink,
-                      height: 1,
+                  RichText(
+                    text: TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '$shown',
+                          style: TextStyle(
+                            fontSize: widget.size * 0.30,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink,
+                            height: 1,
+                          ),
+                        ),
+                        TextSpan(
+                          text: ' /100',
+                          style: TextStyle(
+                            fontSize: widget.size * 0.075,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.inkMuted,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   const Text(
                     'FIT SCORE',
                     style: TextStyle(
-                      fontSize: 12,
-                      letterSpacing: 2,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 11,
+                      letterSpacing: 2.5,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.inkMuted,
                     ),
                   ),
                 ],
               ),
-            ),
+            ],
           ),
         );
       },
@@ -110,12 +148,16 @@ class _RingPainter extends CustomPainter {
   final double stroke;
   final Color color;
 
+  static const _start = -math.pi / 2; // 12 o'clock
+
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final radius = (size.width - stroke) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    final sweep = 2 * math.pi * progress;
 
-    // Track
+    // Track — a soft full ring the arc runs over.
     final track = Paint()
       ..color = AppColors.line
       ..style = PaintingStyle.stroke
@@ -123,24 +165,50 @@ class _RingPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     canvas.drawCircle(center, radius, track);
 
-    // Progress arc
+    if (progress <= 0) return;
+
+    // Glow pass — same arc, blurred, sitting under the crisp arc.
+    final glow = Paint()
+      ..color = color.withValues(alpha: 0.45)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+    canvas.drawArc(rect, _start, sweep, false, glow);
+
+    // Progress arc with a gradient that deepens toward the tip.
     final arc = Paint()
       ..shader = SweepGradient(
-        startAngle: -math.pi / 2,
-        endAngle: 3 * math.pi / 2,
-        colors: [color.withValues(alpha: 0.6), color],
-      ).createShader(Rect.fromCircle(center: center, radius: radius))
+        startAngle: _start,
+        endAngle: _start + 2 * math.pi,
+        colors: [
+          color.withValues(alpha: 0.55),
+          color,
+          AppColors.primaryDeep,
+        ],
+        stops: const [0.0, 0.6, 1.0],
+        transform: const GradientRotation(_start),
+      ).createShader(rect)
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, _start, sweep, false, arc);
 
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      2 * math.pi * progress,
-      false,
-      arc,
+    // Bright tip dot at the leading edge — the Apple-fitness finish.
+    final tipAngle = _start + sweep;
+    final tip = Offset(
+      center.dx + radius * math.cos(tipAngle),
+      center.dy + radius * math.sin(tipAngle),
     );
+    canvas.drawCircle(
+      tip,
+      stroke / 2,
+      Paint()
+        ..color = color.withValues(alpha: 0.35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+    );
+    canvas.drawCircle(tip, stroke / 2 - 2, Paint()..color = AppColors.white);
+    canvas.drawCircle(tip, stroke / 2 - 5, Paint()..color = color);
   }
 
   @override

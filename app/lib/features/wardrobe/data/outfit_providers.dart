@@ -12,13 +12,29 @@ class OutfitRepository {
   CollectionReference<Map<String, dynamic>> _col(String uid) =>
       _db.collection('users').doc(uid).collection('outfits');
 
+  CollectionReference<Map<String, dynamic>> _wardrobe(String uid) =>
+      _db.collection('users').doc(uid).collection('wardrobe');
+
   Stream<List<OutfitSet>> watch(String uid) {
     return _col(uid).orderBy('createdAt', descending: true).snapshots().map(
           (snap) => snap.docs.map((d) => OutfitSet.fromDoc(d.id, d.data())).toList(),
         );
   }
 
-  Future<void> add(String uid, OutfitSet outfit) => _col(uid).add(outfit.toMap());
+  /// Save an outfit set and count each chosen item as "worn" once, so the
+  /// wardrobe analytics' least-worn list reflects what actually gets used.
+  Future<void> add(String uid, OutfitSet outfit) {
+    final batch = _db.batch();
+    batch.set(_col(uid).doc(), outfit.toMap());
+    for (final itemId in outfit.itemIds) {
+      batch.set(
+        _wardrobe(uid).doc(itemId),
+        {'wearCount': FieldValue.increment(1)},
+        SetOptions(merge: true),
+      );
+    }
+    return batch.commit();
+  }
 
   Future<void> delete(String uid, String outfitId) => _col(uid).doc(outfitId).delete();
 }

@@ -22,6 +22,7 @@ class _ItemDetailsScreenState extends ConsumerState<ItemDetailsScreen> {
   late String _season = widget.item.season;
   late String _formality = widget.item.formality;
   late String _colorHex = widget.item.colorHex;
+  late int _wears = widget.item.wearCount;
   bool _busy = false;
 
   bool get _dirty =>
@@ -52,6 +53,26 @@ class _ItemDetailsScreenState extends ConsumerState<ItemDetailsScreen> {
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _markWorn() async {
+    final uid = ref.read(currentUidProvider);
+    if (uid == null) return;
+    setState(() => _wears += 1); // optimistic
+    try {
+      await ref.read(wardrobeRepoProvider).markWorn(uid, widget.item.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('Marked as worn 👕')));
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _wears -= 1); // roll back
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Could not update: $e')));
+      }
     }
   }
 
@@ -122,7 +143,46 @@ class _ItemDetailsScreenState extends ConsumerState<ItemDetailsScreen> {
               color: AppColors.ink,
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+
+          // Wear tracking — feeds the wardrobe's least-worn analytics.
+          Row(
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.checkroom_rounded,
+                        size: 15, color: AppColors.inkMuted),
+                    const SizedBox(width: 6),
+                    Text(
+                      _wears == 0
+                          ? 'Not worn yet'
+                          : 'Worn $_wears ${_wears == 1 ? 'time' : 'times'}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.inkSoft,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: _busy ? null : _markWorn,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Worn today'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
 
           // Colour swatch row, as in the design.
           const Text('Color',

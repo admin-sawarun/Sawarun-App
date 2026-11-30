@@ -65,6 +65,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             ),
           ),
           const SizedBox(height: 8),
+          // Trending users — only when the user isn't actively searching/filtering.
+          if (_style == 'All' && _text.trim().isEmpty) const _TrendingStrip(),
           Expanded(
             child: resultsAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -90,6 +92,106 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A horizontal "🔥 Trending now" rail of the most-liked users, shown above
+/// the full list when the user hasn't typed a search or picked a style.
+class _TrendingStrip extends ConsumerWidget {
+  const _TrendingStrip();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final trending = ref.watch(trendingUsersProvider);
+    return trending.maybeWhen(
+      orElse: () => const SizedBox.shrink(),
+      data: (users) {
+        if (users.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 4, 20, 0),
+              child: Row(
+                children: [
+                  Text('🔥', style: TextStyle(fontSize: 15)),
+                  SizedBox(width: 6),
+                  Text(
+                    'Trending now',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 106,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+                itemCount: users.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 16),
+                itemBuilder: (context, i) => _TrendingAvatar(user: users[i]),
+              ),
+            ),
+            const Divider(height: 1, color: AppColors.line),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _TrendingAvatar extends StatelessWidget {
+  const _TrendingAvatar({required this.user});
+  final UserProfile user;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => context.push(Routes.otherProfile, extra: user.uid),
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: 68,
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(2.5),
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: AppColors.brandGradient,
+              ),
+              child: CircleAvatar(
+                radius: 28,
+                backgroundColor: AppColors.surface,
+                backgroundImage:
+                    (user.photoURL != null && user.photoURL!.isNotEmpty)
+                        ? NetworkImage(user.photoURL!)
+                        : null,
+                child: (user.photoURL == null || user.photoURL!.isEmpty)
+                    ? Text(user.initial,
+                        style: const TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700))
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              user.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11.5, color: AppColors.inkSoft),
+            ),
+          ],
+        ),
       ),
     );
   }

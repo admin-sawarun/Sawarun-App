@@ -13,6 +13,7 @@ class WardrobeItem {
     required this.season,
     required this.formality,
     required this.photoURL,
+    this.wearCount = 0,
   });
 
   final String id;
@@ -23,6 +24,9 @@ class WardrobeItem {
   final String season;
   final String formality;
   final String? photoURL;
+
+  /// How many times this item has been worn (outfit saves + manual marks).
+  final int wearCount;
 
   Color get color {
     final hex = colorHex.replaceFirst('#', '');
@@ -40,6 +44,7 @@ class WardrobeItem {
       season: d['season'] ?? 'All-season',
       formality: d['formality'] ?? 'Casual',
       photoURL: d['photoURL'],
+      wearCount: (d['wearCount'] ?? 0) as int,
     );
   }
 

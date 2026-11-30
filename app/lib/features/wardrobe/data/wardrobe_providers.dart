@@ -30,6 +30,17 @@ class WardrobeRepository {
     return _col(uid).doc(itemId).update(data);
   }
 
+  /// Count this item as worn once more — drives the least-worn analytics.
+  Future<void> markWorn(String uid, String itemId) {
+    return _col(uid).doc(itemId).set(
+      {
+        'wearCount': FieldValue.increment(1),
+        'lastWornAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+  }
+
   Future<void> delete(String uid, String itemId) {
     return _col(uid).doc(itemId).delete();
   }
