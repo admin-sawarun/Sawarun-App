@@ -7,6 +7,22 @@ import '../../../core/network/api_client.dart';
 import 'block_providers.dart';
 import 'follow_providers.dart';
 
+/// A brand buy-link a user attaches to their outfit post, so viewers can shop
+/// the look — e.g. { brand: "Puma", url: "https://puma.com/..." }.
+class ProductLink {
+  const ProductLink({required this.brand, required this.url});
+
+  final String brand;
+  final String url;
+
+  factory ProductLink.fromMap(Map<String, dynamic> m) => ProductLink(
+        brand: (m['brand'] ?? '').toString(),
+        url: (m['url'] ?? '').toString(),
+      );
+
+  Map<String, dynamic> toMap() => {'brand': brand, 'url': url};
+}
+
 /// A shared outfit post in the home feed (Module 3) — also the source for the
 /// Outfit Inspiration Grid (Module 1, Step 7).
 class OutfitPost {
@@ -21,6 +37,7 @@ class OutfitPost {
     required this.style,
     required this.likes,
     required this.createdAt,
+    this.productLinks = const [],
   });
 
   final String id;
@@ -38,6 +55,9 @@ class OutfitPost {
   final int likes;
   final DateTime? createdAt;
 
+  /// Brand buy-links so viewers can "Shop this look".
+  final List<ProductLink> productLinks;
+
   factory OutfitPost.fromDoc(String id, Map<String, dynamic> d) => OutfitPost(
         id: id,
         authorUid: d['authorUid'] ?? '',
@@ -49,6 +69,11 @@ class OutfitPost {
         style: d['style'] as String?,
         likes: (d['likes'] ?? 0) as int,
         createdAt: (d['createdAt'] as Timestamp?)?.toDate(),
+        productLinks: ((d['productLinks'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((m) => ProductLink.fromMap(m.cast<String, dynamic>()))
+            .where((p) => p.url.isNotEmpty)
+            .toList(),
       );
 }
 
@@ -68,6 +93,7 @@ class FeedRepository {
     required String caption,
     int? fitScore,
     String? style,
+    List<ProductLink> productLinks = const [],
   }) {
     return _posts.add({
       'authorUid': authorUid,
@@ -78,6 +104,7 @@ class FeedRepository {
       'fitScore': fitScore,
       'style': style,
       'likes': 0,
+      'productLinks': productLinks.map((p) => p.toMap()).toList(),
       'createdAt': FieldValue.serverTimestamp(),
     });
   }

@@ -33,6 +33,9 @@ class ShareOutfitScreen extends ConsumerStatefulWidget {
 class _ShareOutfitScreenState extends ConsumerState<ShareOutfitScreen> {
   final _caption = TextEditingController();
 
+  // "Shop this look" — brand buy-links the user attaches to the post.
+  final List<_LinkRow> _links = [];
+
   XFile? _picked;
   Uint8List? _preview;
   bool _posting = false;
@@ -40,7 +43,19 @@ class _ShareOutfitScreenState extends ConsumerState<ShareOutfitScreen> {
   @override
   void dispose() {
     _caption.dispose();
+    for (final l in _links) {
+      l.brand.dispose();
+      l.url.dispose();
+    }
     super.dispose();
+  }
+
+  void _addLink() => setState(() => _links.add(_LinkRow()));
+
+  void _removeLink(_LinkRow row) {
+    setState(() => _links.remove(row));
+    row.brand.dispose();
+    row.url.dispose();
   }
 
   Future<void> _pick() async {
@@ -69,6 +84,16 @@ class _ShareOutfitScreenState extends ConsumerState<ShareOutfitScreen> {
           ? await ref.read(uploadServiceProvider).uploadImage(_picked!)
           : widget.seedImageUrl!;
 
+      // Keep only rows that have a link; default the brand label to "Shop".
+      final productLinks = [
+        for (final l in _links)
+          if (l.url.text.trim().isNotEmpty)
+            ProductLink(
+              brand: l.brand.text.trim().isEmpty ? 'Shop' : l.brand.text.trim(),
+              url: _normalizeUrl(l.url.text.trim()),
+            ),
+      ];
+
       await ref.read(feedRepoProvider).createPost(
             authorUid: me.uid,
             authorName: me.name,
@@ -77,6 +102,7 @@ class _ShareOutfitScreenState extends ConsumerState<ShareOutfitScreen> {
             caption: _caption.text.trim(),
             fitScore: widget.seedFitScore,
             style: widget.seedStyle,
+            productLinks: productLinks,
           );
 
       if (!mounted) return;
@@ -166,6 +192,12 @@ class _ShareOutfitScreenState extends ConsumerState<ShareOutfitScreen> {
                   hintText: 'Say something about this look…',
                 ),
               ),
+              const SizedBox(height: 24),
+              _ShopThisLookEditor(
+                links: _links,
+                onAdd: _addLink,
+                onRemove: _removeLink,
+              ),
               const SizedBox(height: 28),
               ElevatedButton(
                 onPressed: _posting ? null : _post,
@@ -180,6 +212,104 @@ class _ShareOutfitScreenState extends ConsumerState<ShareOutfitScreen> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Holds the two controllers for one "Shop this look" row.
+class _LinkRow {
+  final brand = TextEditingController();
+  final url = TextEditingController();
+}
+
+/// Prefix a bare domain with https:// so it opens as a proper web link.
+String _normalizeUrl(String u) {
+  if (u.isEmpty) return u;
+  if (u.startsWith('http://') || u.startsWith('https://')) return u;
+  return 'https://$u';
+}
+
+/// The "Shop this look" editor: a brand + link row per item, plus an add button.
+class _ShopThisLookEditor extends StatelessWidget {
+  const _ShopThisLookEditor({
+    required this.links,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final List<_LinkRow> links;
+  final VoidCallback onAdd;
+  final void Function(_LinkRow) onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.shopping_bag_outlined, size: 18, color: AppColors.ink),
+            SizedBox(width: 8),
+            Text(
+              'Shop this look',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Add brand links for the items you’re wearing, so others can buy them.',
+          style: TextStyle(fontSize: 12.5, color: AppColors.inkMuted),
+        ),
+        const SizedBox(height: 12),
+        for (final l in links)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 104,
+                  child: TextField(
+                    controller: l.brand,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      hintText: 'Brand',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: l.url,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      hintText: 'Paste product link',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => onRemove(l),
+                  icon: const Icon(Icons.close_rounded,
+                      size: 20, color: AppColors.inkMuted),
+                ),
+              ],
+            ),
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: onAdd,
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: Text(links.isEmpty ? 'Add product link' : 'Add another'),
+          ),
+        ),
+      ],
     );
   }
 }
