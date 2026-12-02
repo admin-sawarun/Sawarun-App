@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
+import '../../core/config/app_config.dart';
 import '../widgets/common.dart';
 
 /// Centered "Savarun Admin" sign-in card. Admins sign in with email and
@@ -94,18 +98,35 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
       _error = null;
       _info = null;
     });
+    final email = _email.text.trim();
     try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(email: _email.text.trim());
-      // Same message whether or not the account exists (no account probing).
-      _info = 'If ${_email.text.trim()} is an admin account, a password reset '
-          'link has been sent to it.';
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'user-not-found') {
-        _info = 'If ${_email.text.trim()} is an admin account, a password reset '
-            'link has been sent to it.';
-      } else {
-        _error = _message(e);
+      // A reset link must only go to real admin accounts. The client can't read
+      // another user's admin claim, so the backend checks first; it returns 403
+      // for anything that isn't an admin email.
+      final res = await http.post(
+        Uri.parse('${AppConfig.backendBaseUrl}/api/auth/admin-reset-check'),
+        headers: const {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email}),
+      );
+      if (res.statusCode == 403) {
+        _error = 'This email is not an admin account.';
+        return;
       }
+      if (res.statusCode == 400) {
+        _error = 'Enter a valid email address.';
+        return;
+      }
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        _error = 'Could not verify this email right now. Try again.';
+        return;
+      }
+      // Verified admin → Firebase sends the reset link to their inbox.
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      _info = 'A password reset link has been sent to $email.';
+    } on FirebaseAuthException catch (e) {
+      _error = _message(e);
+    } catch (e) {
+      _error = errorText(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
