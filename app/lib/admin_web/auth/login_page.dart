@@ -269,23 +269,14 @@ class _Brand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF8A5CF0), AdminPalette.accent],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(16),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Image.asset(
+          'lib/assest/app_icon.png',
+          width: 64,
+          height: 64,
+          fit: BoxFit.cover,
         ),
-        alignment: Alignment.center,
-        child: const Text('S',
-            style: TextStyle(
-                color: Colors.white,
-                fontSize: 26,
-                fontWeight: FontWeight.w800)),
       ),
     );
   }

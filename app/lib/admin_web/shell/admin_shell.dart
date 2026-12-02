@@ -205,19 +205,14 @@ class _Sidebar extends ConsumerWidget {
                     : MainAxisAlignment.center,
                 children: [
                   if (expanded) const SizedBox(width: 20),
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: AdminPalette.accent,
-                      borderRadius: BorderRadius.circular(10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.asset(
+                      'lib/assest/app_icon.png',
+                      width: 34,
+                      height: 34,
+                      fit: BoxFit.cover,
                     ),
-                    alignment: Alignment.center,
-                    child: const Text('S',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 17)),
                   ),
                   if (expanded) ...[
                     const SizedBox(width: 10),
