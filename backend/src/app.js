@@ -28,9 +28,26 @@ export function createApp() {
   // CORS first, so it also applies to the static /uploads responses.
   // In development the Flutter web app runs on a random localhost port, so we
   // allow all origins; in production we use the configured allowlist.
+  //
+  // The Savarun admin sites are always allowed, however CORS_ORIGINS is set,
+  // so the standalone admin service can reach the API without extra env setup.
+  const ADMIN_ORIGINS = [
+    'https://admin-savarun-production.up.railway.app',
+    'https://admin.savarun.com',
+  ];
+  const allowlist = env.corsOrigins.length
+    ? [...new Set([...env.corsOrigins, ...ADMIN_ORIGINS])]
+    : null; // null = no allowlist configured → allow all (unchanged behaviour)
+
   app.use(
     cors({
-      origin: isProd && env.corsOrigins.length ? env.corsOrigins : true,
+      origin(origin, cb) {
+        // No Origin header (same-origin, curl, native app) → allow.
+        if (!origin) return cb(null, true);
+        // Dev, or prod with no allowlist configured → allow all (as before).
+        if (!isProd || !allowlist) return cb(null, true);
+        return cb(null, allowlist.includes(origin));
+      },
       credentials: true,
     })
   );
